@@ -4,7 +4,7 @@ WORKDIR /usr/src/minimal-socks5
 COPY . .
 RUN cargo install --locked --path .
 
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS minimal-socks5
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS minimal-socks5
 LABEL minimal-socks5=latest
 RUN apk add --no-cache shadow
 RUN useradd -u 1000 -s /usr/bin/nologin minimal-socks5
