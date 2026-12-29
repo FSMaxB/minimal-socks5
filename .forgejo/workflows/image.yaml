@@ -1,0 +1,39 @@
+---
+name: image
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  image:
+    runs-on: podman-builder
+    env:
+      CONTAINER_HOST: unix:///var/run/docker.sock
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # `actions/checkout` needs Node.js, which the job image does not have.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          header="Authorization: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 --wrap=0)"
+          git init --quiet .
+          git -c http.extraHeader="$header" fetch --quiet --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" "$GITHUB_SHA"
+          git checkout --quiet --detach FETCH_HEAD
+      - name: Build and push the image
+        env:
+          REGISTRY_USER: ${{ github.repository_owner }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          registry="${GITHUB_SERVER_URL#*://}"
+          registry="${registry%/}"
+          image="$registry/${GITHUB_REPOSITORY,,}"
+          commit_image="$image:${GITHUB_SHA:0:12}"
+          podman --remote build --tag "$commit_image" --tag "$image:latest" .
+          printf '%s' "$REGISTRY_TOKEN" | podman --remote login "$registry" --username "$REGISTRY_USER" --password-stdin
+          podman --remote push "$commit_image"
+          podman --remote push "$image:latest"
